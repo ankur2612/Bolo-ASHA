@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Bolo ASHA logo">
+  <rect width="512" height="512" rx="116" fill="#176B45"/>
+  <circle cx="256" cy="238" r="158" fill="#FFFFFF"/>
+  <path d="M150 340 Q140 400 104 428 Q178 420 222 384 Z" fill="#FFFFFF"/>
+  <rect x="220" y="128" width="72" height="132" rx="36" fill="#176B45"/>
+  <g fill="none" stroke="#176B45" stroke-width="18" stroke-linecap="round">
+    <path d="M321.3 231.9 A66 66 0 0 1 190.7 231.9"/>
+    <path d="M256 290 V322"/>
+    <path d="M222 330 H290"/>
+  </g>
+  <g fill="none" stroke="#E8A23A" stroke-width="16" stroke-linecap="round">
+    <path d="M334.4 147.9 A92 92 0 0 1 334.4 244.1"/>
+    <path d="M364.8 136.6 A124 124 0 0 1 364.8 255.4" stroke-opacity="0.6"/>
+  </g>
+  <circle cx="150" cy="186" r="14" fill="#DDEBE1"/>
+</svg>

@@ -1,0 +1,113 @@
+rules_version = '2';
+
+// Bolo ASHA — least-privilege Firestore rules.
+//  * Every request must be authenticated; roles come from custom claims set by
+//    the seed/admin script (`role`, `village_id`, and for ANMs `villages`).
+//  * An ASHA reads/writes only records where asha_id == her uid.
+//  * An ANM reads records of her assigned villages and may only act on
+//    follow-ups of ASHAs assigned to her.
+//  * Confirmed visits and alerts are append-only from clients; only Cloud
+//    Functions (Admin SDK, bypasses rules) update them.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function role() { return request.auth.token.role; }
+    function isAsha() { return signedIn() && role() == 'asha'; }
+    function isAnm() { return signedIn() && role() == 'anm'; }
+    function uid() { return request.auth.uid; }
+    function myVillage() { return request.auth.token.village_id; }
+    function anmVillages() { return request.auth.token.villages; }
+    function anmAshas() {
+      return get(/databases/$(database)/documents/users/$(uid())).data.assigned_asha_ids;
+    }
+    function ownedByMe() { return resource.data.asha_id == uid(); }
+    // The app's idempotent sync reads a doc inside a transaction before
+    // creating it; reading a doc that does not exist reveals nothing.
+    function mineOrMissing() { return resource == null || ownedByMe(); }
+    function inMyVillages() { return isAnm() && resource.data.village_id in anmVillages(); }
+    function unchanged(keys) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (userId == uid() || (isAnm() && resource.data.village_id in anmVillages()));
+      // Clients may only register push tokens on their own profile.
+      allow update: if signedIn() && userId == uid() && onlyChanges(['fcm_tokens']);
+      allow create, delete: if false;
+    }
+
+    match /villages/{villageId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /beneficiaries/{id} {
+      allow read: if (isAsha() && ownedByMe()) || inMyVillages();
+      // ASHA updates follow-up bookkeeping on her own beneficiaries only.
+      allow update: if isAsha() && ownedByMe()
+        && unchanged(['id', 'asha_id', 'village_id', 'name', 'name_local', 'husband_name', 'husband_name_local', 'category', 'synthetic'])
+        && onlyChanges(['pregnancy_month', 'last_bp_systolic', 'last_bp_diastolic', 'last_weight_kg',
+                        'next_due_date', 'missed_checkups', 'risk_status', 'last_visit_date',
+                        'updated_at', 'sync_status', 'server_updated_at']);
+      allow create, delete: if false;
+    }
+
+    match /visits/{id} {
+      allow read: if (isAsha() && mineOrMissing()) || inMyVillages();
+      // Only explicitly confirmed visits, by the ASHA herself, in her village.
+      allow create: if isAsha()
+        && request.resource.data.asha_id == uid()
+        && request.resource.data.village_id == myVillage()
+        && request.resource.data.id == id
+        && request.resource.data.confirmed == true
+        && request.resource.data.confirmed_at is string
+        && request.resource.data.transcript is string;
+      allow update, delete: if false;
+    }
+
+    match /followups/{id} {
+      allow read: if (isAsha() && mineOrMissing()) || inMyVillages();
+      allow create: if isAsha()
+        && request.resource.data.asha_id == uid()
+        && request.resource.data.village_id == myVillage();
+      allow update: if (
+          (isAsha() && ownedByMe())
+          || (isAnm() && resource.data.village_id in anmVillages() && resource.data.asha_id in anmAshas())
+        )
+        && unchanged(['id', 'visit_id', 'beneficiary_id', 'asha_id', 'village_id', 'created_at'])
+        && request.resource.data.version > resource.data.version;
+      allow delete: if false;
+    }
+
+    match /alerts/{id} {
+      allow read: if (isAsha() && mineOrMissing()) || inMyVillages();
+      // Created pending by the app; delivery status is written only by Functions.
+      allow create: if isAsha()
+        && request.resource.data.asha_id == uid()
+        && request.resource.data.delivery_status == 'pending'
+        && request.resource.data.attempts == 0;
+      allow update, delete: if false;
+    }
+
+    match /activity_reports/{id} {
+      allow read: if (isAsha() && ownedByMe()) || (isAnm() && resource.data.asha_id in anmAshas());
+      allow create, update: if (isAsha() && request.resource.data.asha_id == uid())
+        || (isAnm() && request.resource.data.asha_id in anmAshas());
+      allow delete: if false;
+    }
+
+    match /daily_plans/{id} {
+      allow read: if isAsha() && mineOrMissing();
+      allow write: if isAsha() && mineOrMissing() && request.resource.data.asha_id == uid();
+    }
+
+    match /notifications/{id} {
+      allow read: if signedIn() && resource.data.user_id == uid();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

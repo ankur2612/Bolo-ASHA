@@ -1,0 +1,15 @@
+{
+  "APP_ENV": "dev",
+  "FIREBASE_API_KEY": "<web/android API key from Firebase console — public identifier, restrict it in Google Cloud>",
+  "FIREBASE_PROJECT_ID": "<your-dev-project-id>",
+  "FIREBASE_MESSAGING_SENDER_ID": "<sender id>",
+  "FIREBASE_STORAGE_BUCKET": "<your-dev-project-id>.appspot.com",
+  "FIREBASE_AUTH_DOMAIN": "<your-dev-project-id>.firebaseapp.com",
+  "FIREBASE_ANDROID_APP_ID": "<1:...:android:...>",
+  "FIREBASE_WEB_APP_ID": "<1:...:web:...>",
+  "FIREBASE_MEASUREMENT_ID": "",
+  "FUNCTIONS_REGION": "asia-south1",
+  "APP_CHECK_WEB_SITE_KEY": "<reCAPTCHA v3 site key (public)>",
+  "USE_FIREBASE_EMULATORS": false,
+  "EMULATOR_HOST": "10.0.2.2"
+}
